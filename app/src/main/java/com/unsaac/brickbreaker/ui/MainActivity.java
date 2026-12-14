@@ -113,20 +113,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showTutorialDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle("Cómo Jugar — Brick Breaker")
-                .setMessage("• Toca la pantalla para lanzar la pelota.\n" +
-                        "• Arrastra el dedo horizontalmente para mover la paleta.\n" +
-                        "• Ladrillo Azul/Celeste: 1 golpe (100 pts).\n" +
-                        "• Ladrillo Gris (Granito): 2 golpes (200 pts).\n" +
-                        "• Ladrillo Rojo (Explosivo): Destruye bloques vecinos.\n" +
+        String tutorialText =
+                "• Lanzar y mover: Toca para lanzar la pelota y desliza el dedo para mover la paleta.\n\n" +
+                        "• Tipos de ladrillos:\n" +
+                        "  - Celeste/Azul: 1 golpe (100 pts).\n" +
+                        "  - Gris (Granito): 2 golpes (200 pts).\n" +
+                        "  - Rojo (Explosivo): Detona bloques cercanos.\n\n" +
                         "• Cápsulas Power-Up / Down:\n" +
-                        "   - Verde: Multiball (3 pelotas).\n" +
-                        "   - Azul: Paleta expandida.\n" +
-                        "   - Morado: Power-Down (Paleta corta).\n" +
-                        "   - Naranja: Bola de fuego penetrante.\n" +
-                        "• Bumpers Pinball (Modo Difícil): Discos centrales que aceleran la pelota y dan +50 pts.")
-                .setPositiveButton("Entendido", null)
-                .show();
+                        "  - Verde: Multiball (3 pelotas).\n" +
+                        "  - Azul: Paleta expandida.\n" +
+                        "  - Morado: Power-Down (Paleta corta).\n" +
+                        "  - Naranja: Bola de fuego penetrante.\n\n" +
+                        "• Bumpers Pinball (Modo Difícil): Discos centrales que impulsan la pelota y suman +50 pts.";
+
+        StyledDialog.create(
+                this,
+                "TUTORIAL Y CONTROLES",
+                tutorialText,
+                Color.parseColor("#FFB300"),
+                true,
+                new StyledDialog.ActionItem(
+                        "ENTENDIDO",
+                        Color.parseColor("#D97706"),
+                        null
+                )
+        ).show();
     }
 }

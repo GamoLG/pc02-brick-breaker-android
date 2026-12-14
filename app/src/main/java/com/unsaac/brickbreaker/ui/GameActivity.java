@@ -96,20 +96,34 @@ public class GameActivity extends AppCompatActivity implements GameEngine.GameLi
     }
 
     private void showPauseMenu() {
-        if (engine == null || engine.gameOver) return;
+        if (engine == null || engine.gameOver || isFinishing()) return;
         engine.setPaused(true);
 
-        new AlertDialog.Builder(this)
-                .setCancelable(false)
-                .setTitle("JUEGO EN PAUSA")
-                .setMessage("Puntuación actual: " + engine.score + " pts")
-                .setPositiveButton("Continuar", (d, w) -> engine.setPaused(false))
-                .setNeutralButton("Guardar y Salir", (d, w) -> {
-                    scoreManager.saveIfHighScore(engine.score);
-                    finish();
-                })
-                .setNegativeButton("Salir sin Guardar", (d, w) -> finish())
-                .show();
+        StyledDialog.create(
+                this,
+                "JUEGO EN PAUSA",
+                "Puntuación actual: " + engine.score + " pts\nNivel: " + engine.level + "  |  Vidas: " + engine.lives,
+                Color.parseColor("#29B6F6"),
+                false,
+                new StyledDialog.ActionItem(
+                        "Continuar partida",
+                        Color.parseColor("#0288D1"),
+                        () -> engine.setPaused(false)
+                ),
+                new StyledDialog.ActionItem(
+                        "Guardar récord y salir",
+                        Color.parseColor("#2E7D32"),
+                        () -> {
+                            scoreManager.saveIfHighScore(engine.score);
+                            finish();
+                        }
+                ),
+                new StyledDialog.ActionItem(
+                        "Salir sin guardar",
+                        Color.parseColor("#C62828"),
+                        this::finish
+                )
+        ).show();
     }
 
     @Override
@@ -128,12 +142,23 @@ public class GameActivity extends AppCompatActivity implements GameEngine.GameLi
     public void onGameOver(int finalScore, boolean isNewRecord) {
         runOnUiThread(() -> {
             if (!isFinishing()) {
-                new AlertDialog.Builder(this)
-                        .setCancelable(false)
-                        .setTitle(isNewRecord ? "¡NUEVO RÉCORD!" : "FIN DE LA PARTIDA")
-                        .setMessage("Puntuación final: " + finalScore + " pts")
-                        .setPositiveButton("Volver al Menú", (d, w) -> finish())
-                        .show();
+                int accent = isNewRecord ? Color.parseColor("#FFD54F") : Color.parseColor("#EF5350");
+                String title = isNewRecord ? "¡NUEVO RÉCORD!" : "FIN DE LA PARTIDA";
+                String msg = "Puntuación final: " + finalScore + " pts" +
+                        (isNewRecord ? "\n¡Has superado la puntuación máxima!" : "");
+
+                StyledDialog.create(
+                        this,
+                        title,
+                        msg,
+                        accent,
+                        false,
+                        new StyledDialog.ActionItem(
+                                "Volver al menú",
+                                Color.parseColor("#D32F2F"),
+                                this::finish
+                        )
+                ).show();
             }
         });
     }

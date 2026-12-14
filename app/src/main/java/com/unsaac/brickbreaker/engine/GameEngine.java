@@ -82,9 +82,11 @@ public class GameEngine {
         bumpers.clear();
         bricks.addAll(LevelGenerator.generateRandomLevel(level, difficulty, WORLD_WIDTH, WORLD_HEIGHT));
 
-        // Impulsores tipo Pinball (Nivel Difícil - Bonus)
-        bumpers.add(new Bumper(28f, 68f, 3.6f));
-        bumpers.add(new Bumper(72f, 68f, 3.6f));
+        // Bumpers tipo Pinball: exclusivos del modo Difícil
+        if (difficulty == LevelGenerator.Difficulty.DIFICIL) {
+            bumpers.add(new Bumper(28f, 68f, 3.6f));
+            bumpers.add(new Bumper(72f, 68f, 3.6f));
+        }
     }
 
     private void resetBallOnPaddle() {

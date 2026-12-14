@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -49,26 +50,30 @@ public class MainActivity extends AppCompatActivity {
         diffLabel.setTextSize(15f);
         root.addView(diffLabel);
 
+        int idFacil = View.generateViewId();
+        int idMedio = View.generateViewId();
+        int idDificil = View.generateViewId();
+
         RadioGroup rg = new RadioGroup(this);
         RadioButton rbFacil = new RadioButton(this);
         rbFacil.setText("Fácil");
         rbFacil.setTextColor(Color.WHITE);
-        rbFacil.setId(1);
+        rbFacil.setId(idFacil);
 
         RadioButton rbMedio = new RadioButton(this);
         rbMedio.setText("Medio");
         rbMedio.setTextColor(Color.WHITE);
-        rbMedio.setId(2);
+        rbMedio.setId(idMedio);
 
         RadioButton rbDificil = new RadioButton(this);
         rbDificil.setText("Difícil");
         rbDificil.setTextColor(Color.WHITE);
-        rbDificil.setId(3);
+        rbDificil.setId(idDificil);
 
         rg.addView(rbFacil);
         rg.addView(rbMedio);
         rg.addView(rbDificil);
-        rg.check(2);
+        rg.check(idMedio);
         rg.setPadding(0, 12, 0, 40);
         root.addView(rg);
 
@@ -79,8 +84,8 @@ public class MainActivity extends AppCompatActivity {
         btnPlay.setOnClickListener(v -> {
             LevelGenerator.Difficulty diff = LevelGenerator.Difficulty.MEDIO;
             int id = rg.getCheckedRadioButtonId();
-            if (id == 1) diff = LevelGenerator.Difficulty.FACIL;
-            else if (id == 3) diff = LevelGenerator.Difficulty.DIFICIL;
+            if (id == idFacil) diff = LevelGenerator.Difficulty.FACIL;
+            else if (id == idDificil) diff = LevelGenerator.Difficulty.DIFICIL;
 
             Intent intent = new Intent(this, GameActivity.class);
             intent.putExtra("DIFFICULTY", diff.name());
@@ -111,14 +116,16 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Cómo Jugar — Brick Breaker")
                 .setMessage("• Toca la pantalla para lanzar la pelota.\n" +
-                        "• Arrastra el dedo horizontalmente (Drag) para mover la paleta.\n" +
+                        "• Arrastra el dedo horizontalmente para mover la paleta.\n" +
                         "• Ladrillo Azul/Celeste: 1 golpe (100 pts).\n" +
                         "• Ladrillo Gris (Granito): 2 golpes (200 pts).\n" +
                         "• Ladrillo Rojo (Explosivo): Destruye bloques vecinos.\n" +
-                        "• Cápsulas Power-Up:\n" +
+                        "• Cápsulas Power-Up / Down:\n" +
                         "   - Verde: Multiball (3 pelotas).\n" +
                         "   - Azul: Paleta expandida.\n" +
-                        "   - Naranja: Bola de fuego penetrante.")
+                        "   - Morado: Power-Down (Paleta corta).\n" +
+                        "   - Naranja: Bola de fuego penetrante.\n" +
+                        "• Bumpers Pinball (Modo Difícil): Discos centrales que aceleran la pelota y dan +50 pts.")
                 .setPositiveButton("Entendido", null)
                 .show();
     }

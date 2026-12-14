@@ -62,6 +62,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             for (Particle p : engine.particles) {
                 renderer.drawRect(p.x, p.y, 1.3f, 1.3f, p.color, mvpMatrix);
             }
+            // 3.5 Bumpers de Pinball (Boosters)
+            float[] bumperColor = {0.90f, 0.25f, 0.78f, 1.0f};
+            for (GameEngine.Bumper bmp : engine.bumpers) {
+                renderer.drawCircle(bmp.x, bmp.y, bmp.radius, bumperColor, mvpMatrix);
+            }
 
             // 4. Paleta
             float[] paddleColor = {0.95f, 0.96f, 0.98f, 1.0f};

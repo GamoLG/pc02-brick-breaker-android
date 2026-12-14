@@ -25,4 +25,10 @@ public class Paddle {
         this.width = expanded ? 32f : baseWidth;
         moveToCenterX(center, worldWidth);
     }
+
+    public void setShrunk(float worldWidth) {
+        float center = x + width / 2f;
+        this.width = 14f;
+        moveToCenterX(center, worldWidth);
+    }
 }

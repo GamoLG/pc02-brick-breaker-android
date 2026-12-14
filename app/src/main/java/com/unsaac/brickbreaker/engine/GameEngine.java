@@ -18,6 +18,15 @@ public class GameEngine {
         void onGameOver(int finalScore, boolean isNewRecord);
     }
 
+    public static class Bumper {
+        public float x, y, radius;
+        public Bumper(float x, float y, float radius) {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+        }
+    }
+
     public static final float WORLD_WIDTH = 100f;
     public static final float WORLD_HEIGHT = 160f;
 
@@ -26,6 +35,7 @@ public class GameEngine {
     public final List<Brick> bricks = new ArrayList<>();
     public final List<PowerUp> powerUps = new ArrayList<>();
     public final List<Particle> particles = new ArrayList<>();
+    public final List<Bumper> bumpers = new ArrayList<>();
 
     private final LevelGenerator.Difficulty difficulty;
     private final ScoreManager scoreManager;
@@ -37,8 +47,11 @@ public class GameEngine {
     public int lives = 3;
     public int level = 1;
     public boolean gameOver = false;
+    public boolean paused = false;
+
     private float powerUpTimer = 0f;
     private String activePowerLabel = "Ninguno";
+    private float movingRowDir = 1f;
 
     public GameEngine(LevelGenerator.Difficulty difficulty, ScoreManager scoreManager, SoundManager soundManager, GameListener listener) {
         this.difficulty = difficulty;
@@ -49,6 +62,10 @@ public class GameEngine {
         loadLevel();
         resetBallOnPaddle();
         notifyHud();
+    }
+
+    public synchronized void setPaused(boolean paused) {
+        this.paused = paused;
     }
 
     private float getBaseBallSpeed() {
@@ -62,7 +79,12 @@ public class GameEngine {
     private void loadLevel() {
         bricks.clear();
         powerUps.clear();
+        bumpers.clear();
         bricks.addAll(LevelGenerator.generateRandomLevel(level, difficulty, WORLD_WIDTH, WORLD_HEIGHT));
+
+        // Impulsores tipo Pinball (Nivel Difícil - Bonus)
+        bumpers.add(new Bumper(28f, 68f, 3.6f));
+        bumpers.add(new Bumper(72f, 68f, 3.6f));
     }
 
     private void resetBallOnPaddle() {
@@ -74,7 +96,7 @@ public class GameEngine {
     }
 
     public synchronized void onTouchMove(float normalizedX) {
-        if (gameOver) return;
+        if (gameOver || paused) return;
         float worldX = normalizedX * WORLD_WIDTH;
         paddle.moveToCenterX(worldX, WORLD_WIDTH);
         for (Ball b : balls) {
@@ -85,7 +107,7 @@ public class GameEngine {
     }
 
     public synchronized void onTouchTap() {
-        if (gameOver) return;
+        if (gameOver || paused) return;
         float speed = getBaseBallSpeed();
         for (Ball b : balls) {
             if (!b.launched) {
@@ -96,10 +118,10 @@ public class GameEngine {
     }
 
     public synchronized void update(float dt) {
-        if (gameOver) return;
+        if (gameOver || paused) return;
         if (dt > 0.05f) dt = 0.05f;
 
-        // Temporizador de Power-Ups activos
+        // Temporizador de Power-Ups / Power-Downs activos
         if (powerUpTimer > 0f) {
             powerUpTimer -= dt;
             if (powerUpTimer <= 0f) {
@@ -107,6 +129,33 @@ public class GameEngine {
                 for (Ball b : balls) b.fireMode = false;
                 activePowerLabel = "Ninguno";
                 notifyHud();
+            }
+        }
+
+        // Bloques móviles (la última fila oscila horizontalmente)
+        int maxRow = 0;
+        for (Brick br : bricks) {
+            if (!br.destroyed && br.row > maxRow) maxRow = br.row;
+        }
+        if (maxRow > 0) {
+            float moveSpeed = 14f * dt * movingRowDir;
+            boolean hitEdge = false;
+            for (Brick br : bricks) {
+                if (!br.destroyed && br.row == maxRow) {
+                    if (br.x + moveSpeed < 2f || br.x + br.width + moveSpeed > WORLD_WIDTH - 2f) {
+                        hitEdge = true;
+                        break;
+                    }
+                }
+            }
+            if (hitEdge) {
+                movingRowDir = -movingRowDir;
+            } else {
+                for (Brick br : bricks) {
+                    if (!br.destroyed && br.row == maxRow) {
+                        br.x += moveSpeed;
+                    }
+                }
             }
         }
 
@@ -120,7 +169,7 @@ public class GameEngine {
             if (p.life <= 0f) pIt.remove();
         }
 
-        // Actualizar Power-Ups que caen
+        // Actualizar Power-Ups / Power-Downs que caen
         Iterator<PowerUp> puIt = powerUps.iterator();
         while (puIt.hasNext()) {
             PowerUp pu = puIt.next();
@@ -161,15 +210,36 @@ public class GameEngine {
                 soundManager.playBounce();
             }
 
+            // Rebote contra Bumpers de Pinball (Boosters)
+            for (Bumper bmp : bumpers) {
+                float dx = b.x - bmp.x;
+                float dy = b.y - bmp.y;
+                float dist = (float) Math.hypot(dx, dy);
+                float minDist = b.radius + bmp.radius;
+                if (dist > 0f && dist < minDist) {
+                    float nx = dx / dist;
+                    float ny = dy / dist;
+                    float speed = Math.min((float) Math.hypot(b.vx, b.vy) * 1.08f, 145f);
+                    b.vx = nx * speed;
+                    b.vy = ny * speed;
+                    b.x = bmp.x + nx * (minDist + 0.2f);
+                    b.y = bmp.y + ny * (minDist + 0.2f);
+                    score += 50;
+                    soundManager.playPowerUp();
+                    spawnParticles(bmp.x, bmp.y, new float[]{0.95f, 0.30f, 0.85f, 1.0f});
+                    notifyHud();
+                }
+            }
+
             // Rebote contra paleta
             if (b.vy < 0f &&
                     b.y - b.radius <= paddle.y &&
                     b.y + b.radius >= paddle.y - paddle.height &&
                     b.x >= paddle.x - b.radius &&
                     b.x <= paddle.x + paddle.width + b.radius) {
-                float hitOffset = ((b.x - paddle.x) / paddle.width) - 0.5f; // -0.5 a +0.5
+                float hitOffset = ((b.x - paddle.x) / paddle.width) - 0.5f;
                 float speed = (float) Math.hypot(b.vx, b.vy);
-                double angle = hitOffset * (Math.PI * 0.72); // Ángulo máximo ~65 grados
+                double angle = hitOffset * (Math.PI * 0.72);
                 b.vx = (float) (speed * Math.sin(angle));
                 b.vy = (float) (speed * Math.cos(angle));
                 b.y = paddle.y + b.radius;
@@ -252,7 +322,7 @@ public class GameEngine {
                 triggerExplosion(br);
             } else {
                 soundManager.playBrickHit();
-                if (rng.nextFloat() < 0.22f) {
+                if (rng.nextFloat() < 0.25f) {
                     PowerUp.Kind[] kinds = PowerUp.Kind.values();
                     powerUps.add(new PowerUp(br.x + br.width / 2f, br.y - br.height, kinds[rng.nextInt(kinds.length)]));
                 }
@@ -299,6 +369,11 @@ public class GameEngine {
                 paddle.setExpanded(true, WORLD_WIDTH);
                 powerUpTimer = 12f;
                 activePowerLabel = "Paleta Grande";
+                break;
+            case SHRINK_PADDLE:
+                paddle.setShrunk(WORLD_WIDTH);
+                powerUpTimer = 10f;
+                activePowerLabel = "Power-Down: Paleta Corta";
                 break;
             case FIRE_BALL:
                 for (Ball b : balls) b.fireMode = true;

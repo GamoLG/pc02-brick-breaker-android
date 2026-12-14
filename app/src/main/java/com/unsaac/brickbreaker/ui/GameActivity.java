@@ -2,8 +2,12 @@ package com.unsaac.brickbreaker.ui;
 
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.unsaac.brickbreaker.core.GameGLSurfaceView;
@@ -15,6 +19,8 @@ import com.unsaac.brickbreaker.managers.SoundManager;
 public class GameActivity extends AppCompatActivity implements GameEngine.GameListener {
     private GameGLSurfaceView glView;
     private SoundManager soundManager;
+    private GameEngine engine;
+    private ScoreManager scoreManager;
     private TextView hudText;
 
     @Override
@@ -30,26 +36,80 @@ public class GameActivity extends AppCompatActivity implements GameEngine.GameLi
             }
         }
 
-        // 1. Inicializar primero la vista y el HUD para evitar NullPointerException
         FrameLayout container = new FrameLayout(this);
+
+        // Barra superior HUD (Texto + Botón Audio + Botón Pausa/Salir)
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(Color.parseColor("#88000000"));
+        topBar.setPadding(24, 36, 16, 16);
 
         hudText = new TextView(this);
         hudText.setTextColor(Color.WHITE);
-        hudText.setTextSize(14f);
-        hudText.setPadding(32, 48, 32, 16);
-        hudText.setBackgroundColor(Color.parseColor("#66000000"));
+        hudText.setTextSize(13f);
         hudText.setText("Puntos: 0  |  Vidas: 3  |  Nivel: 1\nPower-Up: Ninguno");
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        );
+        topBar.addView(hudText, textParams);
 
-        // 2. Inicializar motores después de que hudText ya existe
         soundManager = new SoundManager();
-        ScoreManager scoreManager = new ScoreManager(this);
-        GameEngine engine = new GameEngine(difficulty, scoreManager, soundManager, this);
+        scoreManager = new ScoreManager(this);
+        engine = new GameEngine(difficulty, scoreManager, soundManager, this);
+
+        Button btnMute = new Button(this);
+        btnMute.setText("🔊");
+        btnMute.setTextSize(14f);
+        btnMute.setBackgroundColor(Color.TRANSPARENT);
+        btnMute.setTextColor(Color.WHITE);
+        btnMute.setOnClickListener(v -> {
+            boolean muted = soundManager.toggleMute();
+            btnMute.setText(muted ? "🔇" : "🔊");
+        });
+        topBar.addView(btnMute, new LinearLayout.LayoutParams(120, 110));
+
+        Button btnPause = new Button(this);
+        btnPause.setText("⏸");
+        btnPause.setTextSize(15f);
+        btnPause.setBackgroundColor(Color.parseColor("#33FFFFFF"));
+        btnPause.setTextColor(Color.WHITE);
+        btnPause.setOnClickListener(v -> showPauseMenu());
+        topBar.addView(btnPause, new LinearLayout.LayoutParams(120, 110));
 
         glView = new GameGLSurfaceView(this, engine);
         container.addView(glView);
-        container.addView(hudText);
+        container.addView(topBar, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+        ));
 
         setContentView(container);
+
+        // Capturar gesto/botón atrás de Android para pausar en vez de cerrar de golpe
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                showPauseMenu();
+            }
+        });
+    }
+
+    private void showPauseMenu() {
+        if (engine == null || engine.gameOver) return;
+        engine.setPaused(true);
+
+        new AlertDialog.Builder(this)
+                .setCancelable(false)
+                .setTitle("JUEGO EN PAUSA")
+                .setMessage("Puntuación actual: " + engine.score + " pts")
+                .setPositiveButton("Continuar", (d, w) -> engine.setPaused(false))
+                .setNeutralButton("Guardar y Salir", (d, w) -> {
+                    scoreManager.saveIfHighScore(engine.score);
+                    finish();
+                })
+                .setNegativeButton("Salir sin Guardar", (d, w) -> finish())
+                .show();
     }
 
     @Override
@@ -81,6 +141,8 @@ public class GameActivity extends AppCompatActivity implements GameEngine.GameLi
     @Override
     protected void onPause() {
         super.onPause();
+        if (engine != null && !engine.gameOver) engine.setPaused(true);
+        if (soundManager != null) soundManager.stopMusic();
         if (glView != null) glView.onPause();
     }
 
@@ -88,6 +150,7 @@ public class GameActivity extends AppCompatActivity implements GameEngine.GameLi
     protected void onResume() {
         super.onResume();
         if (glView != null) glView.onResume();
+        if (soundManager != null) soundManager.startMusic();
     }
 
     @Override
